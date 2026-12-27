@@ -1,0 +1,41 @@
+appId: app.purysho.waypoint
+productName: Waypoint
+copyright: Copyright © 2026 Purysho
+directories:
+  output: dist-electron
+  buildResources: desktop
+files:
+  - desktop/main.cjs
+  - public/**
+  - package.json
+asar: true
+# --- Windows: one-click NSIS installer (per-user) ---
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: desktop/icon.png
+  artifactName: Waypoint-Windows-Setup.${ext}
+nsis:
+  oneClick: true
+  perMachine: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Waypoint
+# --- macOS: universal DMG (ad-hoc signed when no Apple certificate is set) ---
+mac:
+  target:
+    - target: dmg
+      arch: [x64, arm64]
+  category: public.app-category.education
+  icon: desktop/icon.icns
+  artifactName: Waypoint-macOS.${ext}
+dmg:
+  title: Waypoint
+# --- Linux: AppImage ---
+linux:
+  target:
+    - AppImage
+  category: Education
+  icon: desktop/icon.png
+  artifactName: Waypoint-Linux.${ext}

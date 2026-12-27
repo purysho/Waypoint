@@ -1,0 +1,32 @@
+{
+  "name": "waypoint",
+  "version": "0.1.0",
+  "description": "Waypoint — know where to go next. Local-first hinge questions: project, collect aggregate counts, decide with transparent evidence.",
+  "private": true,
+  "license": "MIT",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "test": "node --test tests/domain.test.mjs public/domain.js public/starter.js",
+    "test:domain": "node --test tests/domain.test.mjs",
+    "serve": "node scripts/serve.mjs",
+    "desktop": "electron .",
+    "desktop:build": "electron-builder",
+    "desktop:win": "electron-builder --win",
+    "desktop:mac": "electron-builder --mac",
+    "desktop:linux": "electron-builder --linux",
+    "verify": "node --test tests/domain.test.mjs && node scripts/check-syntax.mjs"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.0"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/purysho/Waypoint.git"
+  },
+  "homepage": "https://purysho.github.io/Waypoint/",
+  "keywords": ["education", "formative-assessment", "hinge-question", "local-first", "offline", "pwa"]
+}
