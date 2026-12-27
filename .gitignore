@@ -4,4 +4,5 @@ dist-electron/
 .DS_Store
 .wrangler/
 .dev.vars
-package-lock.json
+# NOTE: package-lock.json is committed on purpose — CI/pages/release workflows
+# use `cache: npm` + `npm ci`, which require the lockfile to exist.
