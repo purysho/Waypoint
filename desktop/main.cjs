@@ -12,7 +12,7 @@ function createWindow() {
     title: "Waypoint",
     backgroundColor: "#F7F5EF",
     autoHideMenuBar: true,
-    icon: path.join(__dirname, "icon.png"),
+    icon: path.join(__dirname, process.platform === "win32" ? "icon.ico" : "icon.png"),
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   win.loadURL("waypoint-app://app/index.html");

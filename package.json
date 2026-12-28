@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "Waypoint — know where to go next. Local-first hinge questions: project, collect aggregate counts, decide with transparent evidence.",
   "private": true,
+  "author": { "name": "Purysho", "url": "https://github.com/purysho" },
   "license": "MIT",
   "main": "desktop/main.cjs",
   "scripts": {
@@ -17,7 +18,7 @@
     "verify": "node --test tests/domain.test.mjs && node scripts/check-syntax.mjs"
   },
   "devDependencies": {
-    "electron": "^33.0.0",
+    "electron": "33.4.11",
     "electron-builder": "^25.1.0"
   },
   "engines": {

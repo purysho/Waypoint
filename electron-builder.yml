@@ -14,7 +14,7 @@ win:
   target:
     - target: nsis
       arch: [x64]
-  icon: desktop/icon.png
+  icon: desktop/icon.ico
   artifactName: Waypoint-Windows-Setup.${ext}
 nsis:
   oneClick: true
