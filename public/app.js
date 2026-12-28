@@ -48,15 +48,17 @@ function renderProjector(token) {
   root.appendChild(wrap);
   if (!("BroadcastChannel" in window)) { wrap.appendChild(el("div", { class: "card warn" }, "BroadcastChannel is not available in this browser, so the projector window cannot pair. Use the built-in full-screen question view on the teacher screen instead.")); return; }
   const ch = new BroadcastChannel("waypoint-" + token);
-  let lastSeq = -1, staleTimer = null;
+  let lastSeq = -1, staleTimer = null, paired = false;
   function showNeutral(msg) {
     root.innerHTML = "";
     root.appendChild(el("main", {}, el("div", { class: "card" }, [el("h1", {}, "Waypoint"), el("p", { class: "prompt-big" }, msg || "Waiting for the teacher…"), el("p", { class: "sub" }, "Nothing is shown here until the teacher displays a question.")])));
   }
-  function armStale() { clearTimeout(staleTimer); staleTimer = setTimeout(() => showNeutral("Paused — waiting for the teacher screen…"), 10000); }
+  // Spec §4.2: neutral screen if the heartbeat goes stale (10s). The teacher tab
+  // heartbeats every 3s while paired, so this only fires if that tab closes/crashes.
+  function armStale() { clearTimeout(staleTimer); staleTimer = setTimeout(() => showNeutral("Paused — the teacher screen seems to have disconnected. Ask your teacher to check it."), 10000); }
   ch.onmessage = (ev) => {
     const m = ev.data || {};
-    if (m.type === "pair-result" && m.ok) { ch.postMessage({ type: "request-view" }); armStale(); return; }
+    if (m.type === "pair-result" && m.ok) { paired = true; ch.postMessage({ type: "request-view" }); armStale(); return; }
     if (m.type === "view" && typeof m.seq === "number" && m.seq > lastSeq) {
       lastSeq = m.seq; armStale();
       if (!m.view) { showNeutral("Waiting for the teacher…"); return; }
@@ -74,7 +76,7 @@ function renderProjector(token) {
       main.appendChild(el("p", { class: "help" }, "Respond in the way your teacher asks — cards, fingers, whiteboards or paper."));
       root.appendChild(main);
     }
-    if (m.type === "cleared") { lastSeq = m.seq ?? lastSeq; showNeutral("Waiting for the teacher…"); }
+    if (m.type === "cleared") { lastSeq = m.seq ?? lastSeq; clearTimeout(staleTimer); showNeutral("Waiting for the teacher…"); }
   };
   ch.postMessage({ type: "pair", role: "projector" });
   // Retry pairing a few times (teacher window may open after this one loads)

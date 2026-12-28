@@ -19,6 +19,7 @@ export function renderLive(ctx) {
     return session.plan.primary;
   }
   function activeRound() { return session ? session.rounds[session.rounds.length - 1] : null; }
+  let projHeartbeat = null;
   function broadcast() {
     if (!projChannel || !session) return;
     const r = activeRound(); if (!r) return;
@@ -27,7 +28,15 @@ export function renderLive(ctx) {
     projSeq++;
     projChannel.postMessage({ type: "view", seq: projSeq, view: publicView(planCopy, { ...r, probeItem: item }, revealed) });
   }
-  function clearProjector() { if (projChannel) { projSeq++; projChannel.postMessage({ type: "cleared", seq: projSeq }); } }
+  // Heartbeat: the projector's 10s stale timer (§4.2) must only fire when the
+  // teacher tab is genuinely gone — not during thinking time. Re-send the
+  // current view every 3s while paired; cheap, pupil-safe payload only.
+  function startHeartbeat() {
+    stopHeartbeat();
+    projHeartbeat = setInterval(() => { if (projChannel && projWin && !projWin.closed) broadcast(); else stopHeartbeat(); }, 3000);
+  }
+  function stopHeartbeat() { if (projHeartbeat) { clearInterval(projHeartbeat); projHeartbeat = null; } }
+  function clearProjector() { stopHeartbeat(); if (projChannel) { projSeq++; projChannel.postMessage({ type: "cleared", seq: projSeq }); } }
   // ---------- Setup: pick / resume ----------
   if (!session) {
     wrap.appendChild(el("h1", {}, "Live checkpoint"));
@@ -358,15 +367,15 @@ export function renderLive(ctx) {
     projChannel = new BroadcastChannel("waypoint-" + projToken);
     projChannel.onmessage = (ev) => {
       const m = ev.data || {};
-      if (m.type === "pair") { projChannel.postMessage({ type: "pair-result", ok: true }); broadcast(); }
+      if (m.type === "pair") { projChannel.postMessage({ type: "pair-result", ok: true }); broadcast(); startHeartbeat(); }
       if (m.type === "request-view") broadcast();
       if (m.type === "projector-closed") { clearProjector(); }
     };
     const url = location.pathname + "?proj=" + projToken;
     projWin = window.open(url, "waypoint-projector", "popup,width=1100,height=750");
     if (!projWin) { toast("Pop-up blocked. Use the full-screen pupil view on this screen, and pause/mute the shared display before opening private controls.", true); projChannel.close(); projChannel = null; return; }
-    toast("Projector window opening — it receives only the pupil-safe view and clears when closed or stale (10s).");
-    setTimeout(() => broadcast(), 800);
+    toast("Projector window opening — it receives only the pupil-safe view and clears when closed or if this tab closes.");
+    setTimeout(() => { broadcast(); startHeartbeat(); }, 800);
   }
   function printPupil(it) {
     const area = document.getElementById("print-area") || (() => { const d = el("div", { id: "print-area" }); document.body.appendChild(d); return d; })();
