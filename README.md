@@ -14,11 +14,13 @@
 
 ## Download
 
-### [Download for Windows](https://github.com/purysho/Waypoint/releases/latest/download/Waypoint-Windows-Setup.exe) &nbsp;·&nbsp; [Download for macOS](https://github.com/purysho/Waypoint/releases/latest/download/Waypoint-macOS.dmg) &nbsp;·&nbsp; [Download for Linux](https://github.com/purysho/Waypoint/releases/latest/download/Waypoint-Linux.AppImage)
+[![Download Waypoint for Windows x64](https://img.shields.io/badge/Download-Windows%20x64-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/purysho/Waypoint/releases/latest/download/Waypoint-Windows-Setup.exe)
+[![Download Waypoint for macOS](https://img.shields.io/badge/Download-macOS%20Universal-555555?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/purysho/Waypoint/releases/latest/download/Waypoint-macOS.dmg)
+[![Download Waypoint for Linux](https://img.shields.io/badge/Download-Linux%20AppImage-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/purysho/Waypoint/releases/latest/download/Waypoint-Linux.AppImage)
 
 The Windows installer is one-click. macOS and Linux builds are not code-signed yet, so the first launch shows a warning — see [Desktop installers](#desktop-installers-windows-macos-linux). Every version is on the [Releases page](https://github.com/purysho/Waypoint/releases).
 
-**No install needed?** Use the [live web app on GitHub Pages](https://purysho.github.io/Waypoint/) — same local-first app, data stays in your browser.
+▶️ **[Open Waypoint — live demo](https://purysho.github.io/Waypoint/)** — no install needed; same local-first app, data stays in your browser.
 
 |  |  |
 | --- | --- |
