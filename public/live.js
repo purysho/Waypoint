@@ -10,33 +10,57 @@ export function renderLive(ctx) {
   // Draft tally state (blank ≠ 0)
   let draftCounts = session?._tallyDraft?.counts || {}, draftEligible = session?._tallyDraft?.eligible ?? "", draftAbstain = session?._tallyDraft?.abstain ?? "", draftMethod = session?._tallyDraft?.method || "cards";
   const saveDraft = () => { if (session) session._tallyDraft = { counts: { ...draftCounts }, eligible: draftEligible, abstain: draftAbstain, method: draftMethod }; };
-  let revealed = false, fullScreen = false, projChannel = null, projToken = null, projSeq = 0, projWin = null;
+  let fullScreen = false;
   let lastUndo = null;
-  function currentItem() {
+  // Projector state must survive re-renders (renderLive re-runs on every
+  // keystroke/persist) AND be single-sourced: render-local copies go stale
+  // (old heartbeat closures re-send old seq/revealed and overwrite the
+  // projector). So keep ONE object on window and always read/write it;
+  // window.__wpBroadcast is re-pointed at the newest render's closures.
+  const PS = window.__wpProjState || (window.__wpProjState = { channel: null, token: null, seq: 0, win: null, heartbeat: null, revealed: false });
+  let revealed = PS.revealed;
+  function setRevealed(v) { revealed = v; PS.revealed = v; }
+  function displayItem() {
     if (!session) return null;
+    if (session._pendingProbe && session.plan.probe) return session.plan.probe.item;
     const last = session.rounds[session.rounds.length - 1];
     if (last && last.kind === "probe" && session.plan.probe) return session.plan.probe.item;
     return session.plan.primary;
   }
+  function currentItem() { return displayItem(); }
   function activeRound() { return session ? session.rounds[session.rounds.length - 1] : null; }
-  let projHeartbeat = null;
   function broadcast() {
-    if (!projChannel || !session) return;
-    const r = activeRound(); if (!r) return;
-    const item = currentItem(); if (!item) return;
+    if (!PS.channel || !session) return;
+    const item = displayItem(); if (!item) return;
     const planCopy = { ...session.plan, primary: item };
-    projSeq++;
-    projChannel.postMessage({ type: "view", seq: projSeq, view: publicView(planCopy, { ...r, probeItem: item }, revealed) });
+    const r = activeRound();
+    PS.seq++;
+    // Fresh rounds have no Round yet (counts not entered) — still send the
+    // pupil-safe prompt so pairing succeeds before the tally exists.
+    PS.channel.postMessage({ type: "view", seq: PS.seq, view: publicView(planCopy, { ...(r || {}), kind: r?.kind || (session._pendingProbe ? "probe" : "primary"), probeItem: item }, PS.revealed) });
   }
+  window.__wpBroadcast = broadcast;
   // Heartbeat: the projector's 10s stale timer (§4.2) must only fire when the
   // teacher tab is genuinely gone — not during thinking time. Re-send the
-  // current view every 3s while paired; cheap, pupil-safe payload only.
+  // current view every 3s via the LATEST broadcast. Single interval only.
   function startHeartbeat() {
-    stopHeartbeat();
-    projHeartbeat = setInterval(() => { if (projChannel && projWin && !projWin.closed) broadcast(); else stopHeartbeat(); }, 3000);
+    if (PS.heartbeat) return;
+    PS.heartbeat = setInterval(() => {
+      if (PS.channel && PS.win && !PS.win.closed && window.__wpBroadcast) window.__wpBroadcast();
+      else stopHeartbeat();
+    }, 3000);
   }
-  function stopHeartbeat() { if (projHeartbeat) { clearInterval(projHeartbeat); projHeartbeat = null; } }
-  function clearProjector() { stopHeartbeat(); if (projChannel) { projSeq++; projChannel.postMessage({ type: "cleared", seq: projSeq }); } }
+  function stopHeartbeat() { if (PS.heartbeat) { clearInterval(PS.heartbeat); PS.heartbeat = null; } }
+  function clearProjector() { stopHeartbeat(); if (PS.channel) { PS.seq++; PS.channel.postMessage({ type: "cleared", seq: PS.seq }); } }
+  function attachProjHandler() {
+    if (!PS.channel) return;
+    PS.channel.onmessage = (ev) => {
+      const m = ev.data || {};
+      if (m.type === "pair") { PS.channel.postMessage({ type: "pair-result", ok: true }); broadcast(); startHeartbeat(); }
+      if (m.type === "request-view") broadcast();
+      if (m.type === "projector-closed") { const w = PS.win; clearProjector(); PS.win = w; }
+    };
+  }
   // ---------- Setup: pick / resume ----------
   if (!session) {
     wrap.appendChild(el("h1", {}, "Live checkpoint"));
@@ -95,6 +119,12 @@ export function renderLive(ctx) {
     return wrap;
   }
   // ---------- Active session ----------
+  // Re-attach projector handler after re-renders (channel persists via PS).
+  if (PS.channel && PS.win && !PS.win.closed) {
+    attachProjHandler();
+    startHeartbeat();
+    queueMicrotask(() => broadcast());
+  }
   const item = currentItem();
   const round = activeRound();
   const lastDecided = round && [...session.decisions].reverse().find(d => d.roundId === round.id);
@@ -132,8 +162,8 @@ export function renderLive(ctx) {
         el("div", { class: "opts-big" }, useItem.options.map((o, i) => el("div", { class: "o" }, [el("span", { class: "letter" }, letter(i)), el("span", {}, o.text)]))),
         el("p", {}, "Choose one answer."),
         el("div", { class: "row" }, [
-          el("button", { class: "btn", type: "button", onclick: () => { revealed = !revealed; render(); if (projChannel) broadcast(); } }, revealed ? "Hide answer" : "Reveal correct answer (teacher action)"),
-          el("button", { class: "btn", type: "button", onclick: () => { fullScreen = false; revealed = false; render(); } }, "Back to teacher controls (cover)"),
+          el("button", { class: "btn", type: "button", onclick: () => { setRevealed(!revealed); render(); if (PS.channel) broadcast(); } }, revealed ? "Hide answer" : "Reveal correct answer (teacher action)"),
+          el("button", { class: "btn", type: "button", onclick: () => { fullScreen = false; setRevealed(false); render(); } }, "Back to teacher controls (cover)"),
         ]),
         revealed ? el("p", { class: "help card ok" }, "Correct answer: " + letter(useItem.options.findIndex(o => o.id === useItem.correctId)) + " — " + useItem.correctRationale) : el("p", { class: "help" }, "The answer is never revealed automatically. Revealing before tally confirmation needs this explicit action deliberately."),
       ]);
@@ -197,7 +227,7 @@ export function renderLive(ctx) {
       if (!adv.ok) { toast("Validation failed — no recommendation: " + adv.errors.join(" "), true); return; }
       session.rounds.push(probeRound);
       session.decisions.push({ id: uid(), roundId: probeRound.id, advice: { policyVersion: adv.policyVersion, code: adv.code, reasons: adv.reasons, salientOptionIds: adv.salientOptionIds, coverage: adv.coverage, correctShare: adv.correctShare, eligibleShare: adv.eligibleShare }, chosen: null, createdAt: nowISO() });
-      session._pendingProbe = false; session._freshTally = false; session.updatedAt = nowISO(); revealed = false;
+      session._pendingProbe = false; session._freshTally = false; session.updatedAt = nowISO(); setRevealed(false);
       draftCounts = {}; draftEligible = ""; draftAbstain = ""; delete session._tallyDraft;
       if (!persist()) { session.rounds.pop(); session.decisions.pop(); return; }
       toast("Tally confirmed. Recommendation saved with the frozen evidence."); broadcast(); render();
@@ -301,7 +331,7 @@ export function renderLive(ctx) {
         session.updatedAt = nowISO();
         if (!persist()) { dec.chosen = null; return; }
         toast(chosenAction === "investigate" && session._pendingProbe ? "Decision saved. Follow-up prompt ready below." : "Decision saved to History.");
-        if (projChannel) clearProjector();
+        if (PS.channel) clearProjector();
         render();
       } }, "Save decision"));
       wrap.appendChild(decCard);
@@ -316,7 +346,7 @@ export function renderLive(ctx) {
       wrap.appendChild(el("div", { class: "card" }, [el("h3", {}, "Next step"), follow]));
     }
     wrap.appendChild(el("div", { class: "card row" }, [
-      el("button", { class: "btn sm", type: "button", onclick: () => { revealed = !revealed; if (projChannel) broadcast(); render(); } }, revealed ? "Hide correct answer" : "Reveal correct answer"),
+      el("button", { class: "btn sm", type: "button", onclick: () => { setRevealed(!revealed); if (PS.channel) broadcast(); render(); } }, revealed ? "Hide correct answer" : "Reveal correct answer"),
       revealed ? el("span", { class: "help" }, "Correct: " + letter(roundItem.options.findIndex(o => o.id === roundItem.correctId)) + " — " + roundItem.correctRationale) : null,
       el("span", { class: "sp" }),
       el("button", { class: "btn sm danger", type: "button", onclick: () => {
@@ -361,19 +391,15 @@ export function renderLive(ctx) {
   }
   function metric(big, label, small) { return el("div", { class: "metric" }, [el("b", {}, String(big)), el("span", {}, label), el("div", { class: "help" }, small)]); }
   function openProjector(it, kind) {
-    if (projWin && !projWin.closed) { projWin.focus(); return; }
-    projToken = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()).replace(/-/g, "");
+    if (PS.win && !PS.win.closed) { PS.win.focus(); broadcast(); return; }
+    PS.token = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()).replace(/-/g, "");
     if (!("BroadcastChannel" in window)) { toast("BroadcastChannel unavailable — use the full-screen pupil view instead.", true); return; }
-    projChannel = new BroadcastChannel("waypoint-" + projToken);
-    projChannel.onmessage = (ev) => {
-      const m = ev.data || {};
-      if (m.type === "pair") { projChannel.postMessage({ type: "pair-result", ok: true }); broadcast(); startHeartbeat(); }
-      if (m.type === "request-view") broadcast();
-      if (m.type === "projector-closed") { clearProjector(); }
-    };
-    const url = location.pathname + "?proj=" + projToken;
-    projWin = window.open(url, "waypoint-projector", "popup,width=1100,height=750");
-    if (!projWin) { toast("Pop-up blocked. Use the full-screen pupil view on this screen, and pause/mute the shared display before opening private controls.", true); projChannel.close(); projChannel = null; return; }
+    if (PS.channel) { try { PS.channel.close(); } catch {} }
+    PS.channel = new BroadcastChannel("waypoint-" + PS.token);
+    attachProjHandler();
+    const url = location.pathname + "?proj=" + PS.token;
+    PS.win = window.open(url, "waypoint-projector", "popup,width=1100,height=750");
+    if (!PS.win) { toast("Pop-up blocked. Use the full-screen pupil view on this screen, and pause/mute the shared display before opening private controls.", true); PS.channel.close(); PS.channel = null; return; }
     toast("Projector window opening — it receives only the pupil-safe view and clears when closed or if this tab closes.");
     setTimeout(() => { broadcast(); startHeartbeat(); }, 800);
   }
