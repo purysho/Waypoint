@@ -33,7 +33,9 @@ jobs:
       - uses: actions/checkout@v4
       # Pages serves subpath /Waypoint/ — app uses relative asset paths + hash state, no rewrites needed.
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      # MUST pair with deploy-pages@v4: v3 uploads via the old artifact backend
+      # and deploy-pages@v4 then finds 0 artifacts ("Found 0 artifact(s)").
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: public
       - id: deployment
