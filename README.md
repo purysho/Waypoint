@@ -70,7 +70,7 @@ The download buttons only resolve once the first tagged Release has been publish
 
 ## Uploading this project to GitHub with GitHub Desktop
 
-This repository is delivered as `Waypoint.zip`. To publish it:
+This repository is delivered as `Waypoint.zip`. **If `purysho/Waypoint` already exists** (as it does), just replace your local folder's contents with the new ZIP's, commit everything (including `package-lock.json`), and push — no new repository needed. For a first publish:
 
 1. Create a new empty repository named **`Waypoint`** at [github.com/new](https://github.com/new) — do **not** add a README (one is included).
 2. Unzip `Waypoint.zip`, then in **GitHub Desktop**: *File → Add local repository…* → choose the unzipped `Waypoint` folder → **Publish repository**.
